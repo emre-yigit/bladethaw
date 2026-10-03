@@ -23,7 +23,7 @@ function tempColor(t, out, o = 0) {
 
 // ---------------------------------------------------------------- inputs
 const fmt = {
-  q: (v) => `${v} W/m²`, ice: (v) => `${v} mm`, phi: (v) => `±${v}°`, gap: (v) => `${(+v).toFixed(1)} cm`,
+  q: (v) => `${v} W/m²`, ice: (v) => { const m = document.getElementById("m-ice"); if (m) m.textContent = v; return `${v} mm`; }, phi: (v) => `±${v}°`, gap: (v) => `${(+v).toFixed(1)} cm`,
   loss: (v) => `${v} %`, price: (v) => `${v} €/MWh`,
 };
 for (const id of Object.keys(fmt)) {
@@ -90,7 +90,11 @@ async function loadWeather() {
   state.hours = w.hours;
   state.sel = w.suggested ?? state.hours.findIndex((h) => h.icing) ?? 0;
   if (state.sel < 0) state.sel = 0;
-  $("src").textContent = `${w.weather_source} · ${w.price_source} · ${w.n_icing} icing hours`;
+  $("src").textContent = `${w.weather_source} · ${w.n_icing} icing hours`;
+  state.priceSource = w.price_source;
+  const flat = w.price_source.includes("flat price used");
+  $("price-auto").classList.toggle("flat", flat);
+  $("price-fallback").open = flat;
   drawForecast();
   showHour(w.suggested !== null);
 }
@@ -129,6 +133,10 @@ function cleanHours(i) {
 
 function showHour(suggested) {
   const h = state.hours[state.sel];
+  const flat = (state.priceSource || "").includes("flat price used");
+  $("price-auto").innerHTML = flat
+    ? `Electricity price: <b>${h.price} €/MWh</b> — ${state.priceSource}`
+    : `Electricity price at ${h.label}: <b>${h.price} €/MWh</b><br><span class="muted">fetched automatically — ${state.priceSource}</span>`;
   const ch = cleanHours(state.sel);
   $("hour-info").innerHTML = h.icing
     ? `<b>${h.day} ${h.label}</b> · ${h.t_hub} °C · wind ${h.wind} m/s · <b>icing right now</b> — new ice would form again; pick an hour after the blue band.`

@@ -17,6 +17,7 @@
 <header>
   <div class="brand"><span class="logo">❄</span><div><b>BladeThaw</b><small>Wind-turbine blade de-icing, simulated in Quanscient Allsolve</small></div></div>
   <div class="tagline">Ice on blades costs Nordic wind farms production every winter. Heaters fix it — if you run them at the right time, the right way.</div>
+  <div class="badge">⚙ Powered by Quanscient Allsolve SDK · real 3D FEM in the cloud</div>
 </header>
 
 <main>
@@ -39,10 +40,25 @@
       <label>Longest heating cycle to simulate</label>
       <div class="seg-toggle" id="tmax"><button data-v="20">20 min</button><button data-v="40" class="on">40 min</button><button data-v="60">60 min</button></div>
     </section>
+    <details class="model-box">
+      <summary>What is in the 3D model?</summary>
+      <table>
+        <tr><th>Layer (outside → in)</th><th>mm</th><th>k W/mK</th></tr>
+        <tr><td>Ice (glaze)</td><td id="m-ice">10</td><td>2.2</td></tr>
+        <tr><td>Cover laminate (GFRP)</td><td>1.5</td><td>0.35</td></tr>
+        <tr><td>Carbon heater mat</td><td>0.5</td><td>5</td></tr>
+        <tr><td>Blade shell (GFRP)</td><td>6</td><td>0.35</td></tr>
+      </table>
+      <p class="muted">40 cm of leading edge, radius 5 cm, two heater mats with a gap. Typical literature properties.
+      Turbine: 4.2 MW, 75 m blades, outer 25 m heated, 5 zones.</p>
+    </details>
     <section>
       <h3><span class="num">3</span>Money</h3>
       <label>Production lost while iced <output id="loss-o"></output><input type="range" id="loss" min="10" max="80" step="5" value="40"></label>
-      <label>Fallback price (only if no market price) <output id="price-o"></output><input type="range" id="price" min="-20" max="200" step="5" value="60"></label>
+      <div class="price-auto" id="price-auto">Electricity price: loading…</div>
+      <details id="price-fallback"><summary class="muted">Price if no market data</summary>
+        <label>Fallback price <output id="price-o"></output><input type="range" id="price" min="-20" max="200" step="5" value="60"></label>
+      </details>
     </section>
     <button id="run" class="primary">▶ Simulate in Allsolve</button>
     <p class="hint">Builds and solves a 3D heat-transfer model of the heated blade leading edge in the Quanscient cloud for the selected hour: 5 zones along the blade with the rotor spinning + the rotor stopped. Takes about 2 minutes; identical inputs are reused.</p>
