@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BladeThaw</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script type="importmap">
+    {"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                 "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+  </script>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">❄</span><div><b>BladeThaw</b><small>Wind-turbine blade de-icing, simulated in Quanscient Allsolve</small></div></div>
+  <div class="tagline">Ice on blades costs Nordic wind farms production every winter. Heaters fix it — if you run them at the right time, the right way.</div>
+</header>
+
+<main>
+  <aside>
+    <section>
+      <h3><span class="num">1</span>Where &amp; when</h3>
+      <label>Wind farm location
+        <div class="place-wrap"><input id="place" placeholder="Type a town, e.g. Raahe" autocomplete="off"><ul id="place-list" class="suggest hidden"></ul></div>
+      </label>
+      <label>Date <input type="date" id="day"></label>
+      <div class="muted">Weather (past: ERA5 archive · today/future: forecast) and the local day-ahead electricity price are fetched automatically.</div>
+      <div class="examples" id="examples"></div>
+    </section>
+    <section>
+      <h3><span class="num">2</span>Blade heater</h3>
+      <label>Heater power <output id="q-o"></output><input type="range" id="q" min="1000" max="6000" step="250" value="3000"></label>
+      <label>Ice on the blade <output id="ice-o"></output><input type="range" id="ice" min="5" max="20" step="1" value="10"></label>
+      <label>Heater covers the nose <output id="phi-o"></output><input type="range" id="phi" min="30" max="75" step="15" value="60"></label>
+      <label>Gap between heater mats <output id="gap-o"></output><input type="range" id="gap" min="0.5" max="5" step="0.5" value="2"></label>
+      <label>Longest heating cycle to simulate</label>
+      <div class="seg-toggle" id="tmax"><button data-v="20">20 min</button><button data-v="40" class="on">40 min</button><button data-v="60">60 min</button></div>
+    </section>
+    <section>
+      <h3><span class="num">3</span>Money</h3>
+      <label>Production lost while iced <output id="loss-o"></output><input type="range" id="loss" min="10" max="80" step="5" value="40"></label>
+      <label>Fallback price (only if no market price) <output id="price-o"></output><input type="range" id="price" min="-20" max="200" step="5" value="60"></label>
+    </section>
+    <button id="run" class="primary">▶ Simulate in Allsolve</button>
+    <p class="hint">Builds and solves a 3D heat-transfer model of the heated blade leading edge in the Quanscient cloud for the selected hour: 5 zones along the blade with the rotor spinning + the rotor stopped. Takes about 2 minutes; identical inputs are reused.</p>
+    <section id="recent-wrap" class="hidden">
+      <h3>Previous simulations</h3>
+      <ul id="recent"></ul>
+    </section>
+  </aside>
+
+  <div class="content">
+    <div class="card">
+      <div class="card-head"><h2>Pick an hour</h2><span class="muted" id="src"></span></div>
+      <div class="chart-box"><canvas id="forecast"></canvas></div>
+      <div id="hour-info" class="hour-info"></div>
+    </div>
+
+    <div class="card hidden" id="progress-card">
+      <div class="card-head"><h2>Running in Allsolve</h2><a id="proj-link" target="_blank" class="muted"></a></div>
+      <div class="bar"><div id="bar"></div></div>
+      <ol id="steps"></ol>
+    </div>
+
+    <div class="card hidden" id="result-card">
+      <div id="decision"></div>
+      <div class="tiles" id="tiles"></div>
+
+      <div class="viewer-head">
+        <div class="seg-toggle" id="view-mode"><button data-v="spinning" class="on">Rotor spinning</button><button data-v="stopped">Rotor stopped</button></div>
+        <div id="zones" class="zones"></div>
+      </div>
+      <div class="viewer">
+        <div class="pane"><div class="pane-title" id="seg-title"></div><div id="seg3d" class="three"></div></div>
+        <div class="pane"><div class="pane-title">Whole rotor — each heated zone coloured by its coldest spot · click a zone</div><div id="rotor3d" class="three"></div></div>
+      </div>
+      <div class="timeline">
+        <button id="play" class="icon">▶</button>
+        <input type="range" id="time" min="0" max="40" step="0.05" value="0">
+        <span id="time-o" class="time-o"></span>
+        <div class="legend"><span>−10 °C</span><div class="grad"></div><span>+10 °C</span></div>
+      </div>
+      <p class="explain">Colour = temperature where the ice touches the blade, from the Allsolve 3D field. <b>Blue</b>: still frozen on. <b>Orange/red</b>: above 0 °C, the ice lets go. White shell = ice still attached. The flanks outside the heater never thaw — there is no heater there.</p>
+
+      <div class="chart-box small"><canvas id="released"></canvas></div>
+      <details id="details"><summary>What exactly was simulated</summary><div id="details-body"></div></details>
+    </div>
+  </div>
+</main>
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>

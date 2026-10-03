@@ -1,0 +1,13 @@
+# secrets & environments
+.env
+.venv/
+.allsolve_cache/
+__pycache__/
+node_modules/
+.DS_Store
+
+# logs / scratch
+*.log
+results/
+spikes/fields3d/
+deice_app/shots/
