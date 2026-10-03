@@ -15,15 +15,14 @@
 
 ## ❄️ The Problem
 
-Atmospheric icing on wind turbine blades is a multi-million-euro challenge across Nordic and cold-climate wind farms:
+Atmospheric icing on wind turbine blades is a costly challenge across cold-climate wind farms:
 
-1. **Severe Production Losses & Safety Hazards**: Ice accretion degrades blade aerodynamics, causing significant power output drops (up to 20–70%), blade mass imbalances, extreme fatigue loads, and emergency shutdowns. Thrown ice fragments also pose severe safety hazards to personnel and equipment.
-2. **The Aerothermal De-Icing Dilemma**: Many modern blades feature electrothermal heating elements embedded inside the leading edge. However, operators face complex operational tradeoffs:
-   - **Spinning rotor in deep cold**: At $-15\,^\circ\text{C}$ and operational tip speeds ($>70\text{ m/s}$), external convective heat loss is extreme ($h > 300\text{ W/m}^2\text{K}$). Heating while spinning can consume hundreds of kilowatt-hours while failing to melt the ice interface.
-   - **Cold stripes and mat gaps**: Physical manufacturing constraints leave gaps between heating mats along the blade span. If the interface over these gaps remains below $0\,^\circ\text{C}$, the ice layer remains mechanically bonded and will not shed aerodynamically.
-   - **Futile heating during active icing**: Heating during active in-cloud droplet impingement often wastes energy as new ice forms immediately over melted slush.
-   - **Spinning vs. Stopped Rotor**: Stopping the turbine drops convective losses by an order of magnitude ($h \approx 30\text{–}40\text{ W/m}^2\text{K}$), enabling rapid de-icing at minimal energy cost—at the expense of temporary production downtime.
-3. **Complex Economic Decision-Making**: Turbine operators currently rely on guesswork. Choosing when to heat, how long to heat, whether to stop the rotor, or whether to wait requires balancing turbulent heat transfer physics, local weather forecasts, turbine power curves, and fluctuating day-ahead electricity spot prices.
+1. **Production Loss & Hazards**: Ice accretion degrades blade aerodynamics, slashing power output by 20–70%, inducing severe mechanical imbalance loads, and creating dangerous ice-throw risks.
+2. **The Aerothermal Dilemma**: Electrothermal leading-edge heaters face critical operational trade-offs:
+   - **Spinning in Deep Cold**: At $-15\,^\circ\text{C}$ and high tip speeds ($>70\text{ m/s}$), massive convective cooling ($h > 300\text{ W/m}^2\text{K}$) dissipates heat into the air, wasting hundreds of kWh without releasing ice.
+   - **Cold Stripes & Gaps**: Structural gaps between heater mats create unheated frozen stripes; if this interface stays below $0\,^\circ\text{C}$, the ice remains mechanically bonded across the blade.
+   - **Spinning vs. Stopped Rotor**: Stopping the turbine cuts convective losses tenfold ($h \approx 30\text{–}40\text{ W/m}^2\text{K}$), enabling fast de-icing at low energy, but forfeits wind generation during downtime.
+3. **Guesswork in Operations**: Operators currently lack physics-based tools to decide *when* to heat, *how long* to heat, whether to pause the rotor, or wait for ambient temperature and spot price shifts.
 
 ---
 
@@ -82,6 +81,101 @@ Atmospheric icing on wind turbine blades is a multi-million-euro challenge acros
 5. **Interactive 3D Visualizer & Dashboard**:
    - Features a WebGL / Three.js 3D viewer rendering the thermal diffusion and gap temperature gradient directly on the leading edge in real time.
    - Timeline charts powered by Chart.js display 48-hour weather, electricity prices, aerodynamic power losses, and scheduled heating actions.
+
+---
+
+## 🔬 Physics & Engineering Models (How Calculations Are Done)
+
+BladeThaw implements rigorous physics and engineering formulations across atmospheric, aerodynamic, thermal, and economic domains:
+
+### 1. Hub-Height Atmospheric & In-Cloud Icing Model
+* **Atmospheric Lapse Rate**: Ground temperature measured at 2 meters is extrapolated to turbine hub height ($H_{\text{hub}} = 120\text{ m}$) using the international standard atmospheric lapse rate ($\Gamma = 0.0065\text{ K/m}$):
+  $$T_{\text{hub}} = T_{2\text{m}} - \Gamma \cdot (H_{\text{hub}} - 2)$$
+* **In-Cloud Icing Criterion**: Severe rime/glaze icing occurs when sub-zero air coincides with saturated cloud droplets:
+  $$\text{Icing Active} \iff T_{\text{hub}} \le 0.5\,^\circ\text{C} \quad \text{AND} \quad (\text{RH} \ge 95\% \;\lor\; \text{CloudCover}_{\text{low}} \ge 90\%)$$
+
+### 2. Spanwise Blade Zones & Relative Airspeeds
+The heated outer span of the blade ($25\text{ m}$) is discretized into **5 radial evaluation zones** from inboard to tip ($r/R \in [0.67, 1.0]$):
+* **Stopped Rotor**: The blade experiences purely the hub wind speed:
+  $$V_{\text{rel}} = V_{\text{wind}}$$
+* **Spinning Rotor**: Each zone sees a vector sum of free-stream wind and tangential rotational velocity:
+  $$V_{\text{rel}}(r) = \sqrt{V_{\text{wind}}^2 + (\omega \cdot r)^2}$$
+  *(Tip speeds reach up to $85\text{ m/s}$, driving massive convective losses at the blade tip).*
+
+### 3. External Convective Heat Transfer ($h$)
+The leading edge is treated as a cylinder in cross-flow of diameter $D$ using the **Churchill–Bernstein correlation**:
+$$\text{Nu}_D = 0.3 + \frac{0.62 \, \text{Re}_D^{1/2} \, \text{Pr}^{1/3}}{\left[1 + (0.4/\text{Pr})^{2/3}\right]^{1/4}} \left[1 + \left(\frac{\text{Re}_D}{282000}\right)^{5/8}\right]^{4/5}, \qquad h = \frac{\text{Nu}_D \cdot k_{\text{air}}}{D}$$
+* In a stopped turbine, $h \approx 30\text{–}40\text{ W/m}^2\text{K}$.
+* In a spinning turbine, $h$ climbs to $150\text{–}350\text{ W/m}^2\text{K}$ at the outer zones, drastically increasing heat dissipation.
+
+### 4. 3D Layered Finite Element Model (Quanscient Allsolve Cloud FEM)
+A 3D segment of the leading edge ($40\text{ cm}$ span, $5\text{ cm}$ radius) is built from concentric cylindrical sectors:
+* **GFRP Blade Shell**: $6.0\text{ mm}$ thickness, $k = 0.35\text{ W/mK}$
+* **Two Carbon Heater Mats**: $0.5\text{ mm}$ thickness, $k = 5.0\text{ W/mK}$, separated by a spanwise unheated gap ($0.5\text{–}5\text{ cm}$)
+* **Protective Cover Laminate**: $1.5\text{ mm}$ GFRP, $k = 0.35\text{ W/mK}$
+* **Glaze Ice Layer**: $10.0\text{ mm}$ thickness, $k = 2.22\text{ W/mK}$
+
+**Governing Transient Heat Equation**:
+$$\rho c_p \frac{\partial T}{\partial t} = \nabla \cdot (k \nabla T) + Q_{\text{heater}}$$
+* **Volumetric Heat Source**: $Q_{\text{heater}} = q / t_{\text{heater}}$ within the active carbon mats ($W/\text{m}^3$).
+* **Robin Convective Boundary Condition** on the exterior iced surface:
+  $$-k \nabla T \cdot \mathbf{n} = h (T - T_{\text{amb}})$$
+* **Cloud Parameter Sweep**: Solved across 120 implicit-Euler time steps for **6 cases simultaneously** (5 spinning zones + 1 stopped rotor case).
+
+### 5. Ice Shedding / Release Threshold
+Ice does not shed merely when the average temperature rises. BladeThaw requires that:
+1. **Full Interface Clearance**: The temperature across the entire heated arc **and across the cold gap** reaches $T_{\text{interface}} \ge 0.0\,^\circ\text{C}$ ($>99.5\%$ of the area).
+2. **Latent Heat Phase Change**: Sufficient energy is conducted to melt a thin boundary lubrication water film ($\approx 0.1\text{ mm}$ at $L_f = 333\text{ kJ/kg}$), allowing aerodynamic and centrifugal forces to shed the sheet.
+
+### 6. Aerodynamic Degradation & Economic Optimization
+* **Turbine Power Curve**: Evaluated for a generic 4.2 MW turbine ($V_{\text{cut-in}} = 3\text{ m/s}$, $V_{\text{rated}} = 11.5\text{ m/s}$, $V_{\text{cut-out}} = 25\text{ m/s}$).
+* **Icing Production Penalty**: Power degradation scales with accreted ice thickness:
+  $$P_{\text{iced}} = P_{\text{clean}} \cdot \left(1 - \text{Loss}_{\max} \cdot \min\left(1, \frac{d_{\text{ice}}}{d_{\text{full}}}\right)\right)$$
+* **Hourly Action Planner**: Selects between `Clean`, `Let Ice`, `Anti-Ice`, `De-Ice`, `Wait`, and `Curtail` by balancing the cost of heater energy against restored generation revenue at real-time spot prices.
+
+---
+
+## 📊 System Inputs & Outputs
+
+### System Inputs
+
+| Category | Parameter | Range / Default | Description |
+|---|---|---|---|
+| **Location & Time** | Wind farm location | Global geocoding | City or coordinates (e.g. *Raahe, FI*) |
+| | Evaluation date | Historical (ERA5) / Forecast | Date selection for 48-hour timeline |
+| **Blade & Heater** | Heater Power Density ($q$) | $1000\text{ – }6000\text{ W/m}^2$ ($3000$) | Electrical power flux fed to carbon mats |
+| | Heater Nose Coverage ($\phi$) | $\pm 30^\circ\text{ – }75^\circ$ ($\pm 60^\circ$) | Arc coverage from leading-edge stagnation point |
+| | Mat Gap Width ($\text{gap}$) | $0.5\text{ – }5.0\text{ cm}$ ($2.0\text{ cm}$) | Unheated spanwise distance between mats |
+| | Ice Thickness | $5\text{ – }20\text{ mm}$ ($10\text{ mm}$) | Accreted ice layer thickness |
+| | Max Heating Window ($t_{\max}$) | $20, 40, 60\text{ min}$ ($40\text{ min}$) | Duration simulated in transient FEM |
+| **Economics** | Production Loss | $10\text{ – }80\%$ ($40\%$) | Peak generation deficit under full icing |
+| | Fallback Electricity Price | $-20\text{ – }200\text{ €/MWh}$ ($60$) | Price used when spot market data is unavailable |
+
+### System Outputs (Metrics & Decision Support)
+
+* **Shedding Completion Time ($t_{\text{release}}$)**: Time in minutes until the ice/blade interface fully thaws across each zone.
+* **Energy Consumption**: Total electrical energy required for the de-icing cycle ($\text{kWh}$).
+* **Rotor Strategy Comparison**: Direct comparison showing shedding success and energy required for **Spinning** vs. **Stopped** rotor.
+* **Economic Balance**: Net profit/loss balance (€) accounting for heater electricity costs, production downtime, and recovered generation.
+* **Hourly Action Recommendation**: Clear operational badge for every hour (`Clean`, `Let Ice`, `Anti-Ice`, `De-Ice`, `Wait`, `Curtail`).
+
+### Outputs for Graphics, Figures & Tables
+
+1. **48-Hour Synchronized Timeline Charts (Chart.js)**:
+   - **Atmospheric Curve**: Temperature at hub height, dew point, wind speed, and highlighted in-cloud icing danger zones.
+   - **Spot Price Timeline**: Hourly day-ahead electricity prices (€/MWh) by bidding zone.
+   - **Turbine Power Profile**: Clean potential production vs. iced production loss, with interactive hour selection.
+2. **Interactive 3D Thermal Field Visualizer (Three.js WebGL)**:
+   - Fully textured 3D curved leading-edge segment.
+   - Interactive time slider ($0\text{ – }40\text{ min}$) showing transient heat diffusion.
+   - Sharp colormap centered at $0\,^\circ\text{C}$ (blue: bonded ice, orange/red: thawed interface).
+   - Clear visual inspection of the **cold stripe** over the unheated gap between mats.
+3. **Whole-Rotor Temperature Map**:
+   - Schematic 3-blade rotor visualization.
+   - Each spanwise zone dynamically colored by its minimum interface temperature, showing cold outer tips vs. warmer inboard sections.
+4. **Case Comparison Table & Summary Cards**:
+   - Tabular breakdown of relative airspeeds, convective coefficients ($h$), shedding times, and final gap temperatures across all 6 cases.
+   - Action recommendation card summarizing the optimal operational decision.
 
 ---
 
